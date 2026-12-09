@@ -20,6 +20,9 @@
     { status: 'not_found', label: 'Not found' },
     { status: 'closed', label: 'Close' },
   ];
+  // TWRA commercial deer-recovery forms (plain links, open in a new tab).
+  const TWRA_PRE = 'https://twra.readyop.com/fs/4djh/74dfae05';
+  const TWRA_POST = 'https://twra.readyop.com/';
   const REFRESH_MS = 30000;
   const SEEN_KEY = 'cc_seen_recovery';
 
@@ -265,6 +268,23 @@
     return rank(step.status) < rank(status) ? 'done' : 'todo';
   }
 
+  // Which TWRA form matters at this stage of a deer request.
+  function twraFocus(status) {
+    return rank(status) >= 4 ? 'post' : 'pre';
+  }
+  function twraCard(r) {
+    if (r.recovery_type !== 'deer') return '';
+    const focus = twraFocus(r.status);
+    const link = (href, cls, title, sub) => '<a class="rq-btn-link' + cls + '" target="_blank" rel="noopener" href="' + href + '">' + title + '<span class="rq-twra-sub">' + sub + '</span></a>';
+    return '<div class="card rq-twra">' +
+      '<h3>TWRA forms</h3>' +
+      '<div class="rq-twra-links">' +
+        link(TWRA_PRE, focus === 'pre' ? ' primary-link' : '', '📋 Pre-Recovery Form', 'File before flight (before En route)') +
+        link(TWRA_POST, focus === 'post' ? ' primary-link' : '', '📋 Post-Recovery Form', 'File after every attempt, found or not') +
+      '</div>' +
+    '</div>';
+  }
+
   function renderDetail() {
     const d = RQ.detail;
     const r = d.request;
@@ -315,6 +335,8 @@
         '<p class="tele rq-hint">Tap any step to jump to it. Going back asks you to confirm.</p>' +
         '<div class="rq-kv">' + kv + '</div>' +
       '</div>' +
+
+      twraCard(r) +
 
       '<div class="card">' +
         '<h3>Customer</h3>' +
@@ -416,6 +438,17 @@
   }
 
   // ---------- step / message sheet ----------
+  function twraSheetLine(r, toStatus) {
+    if (r.recovery_type !== 'deer') return '';
+    if (toStatus === 'en_route') {
+      return '<p class="rq-twra-line">📋 TWRA: <a target="_blank" rel="noopener" href="' + TWRA_PRE + '">Pre-Recovery Form</a> <span class="rq-dim">(file before flight)</span></p>';
+    }
+    if (toStatus === 'found' || toStatus === 'not_found' || toStatus === 'closed') {
+      return '<p class="rq-twra-line">📋 TWRA: <a target="_blank" rel="noopener" href="' + TWRA_POST + '">Post-Recovery Form</a> <span class="rq-dim">(file after every attempt, found or not)</span></p>';
+    }
+    return '';
+  }
+
   function openSheet(toStatus) {
     const d = RQ.detail;
     if (!d) return;
@@ -442,6 +475,7 @@
         (needsPilot ? '<div class="rq-row2"><div><label class="tele">Pilot</label><input id="sh-pilot" value="' + esc(defaultPilot) + '" placeholder="Pilot name"></div>' +
           '<div><label class="tele">ETA</label><input id="sh-eta" value="' + esc(r.eta_text || '') + '" placeholder="e.g. 25 min or 9:40 PM"></div></div>' : '') +
         (needsHours ? '<div><label class="tele">Hours worked (for billing)</label><input id="sh-hours" type="number" inputmode="decimal" min="0" max="72" step="0.25" value="' + (r.hours_worked != null ? esc(String(Number(r.hours_worked))) : '') + '" placeholder="e.g. 2.5 (0 if nobody flew)"></div>' : '') +
+        (isMessageOnly ? '' : twraSheetLine(r, toStatus)) +
         (isMessageOnly ? '' : '<div><label class="tele">Internal note (optional, team only)</label><textarea id="sh-note" rows="2"></textarea></div>') +
 
         '<div class="rq-msg-box">' +
